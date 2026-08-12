@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>King's Century → India Win Predictor</title>
+    <meta name="description" content="Logistic Regression Machine Learning model trained from scratch on Virat Kohli's 71 century dataset to predict India's win probability.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <header class="main-header">
+            <h1 class="main-title">Virat's Century → India Win Predictor</h1>
+            <p class="main-subtitle">Can a century predict India's chances of winning?</p>
+        </header>
+        <div class="grid-two-col">
+            <!-- Left Card: Input Selector -->
+            <section class="card prediction-card" aria-labelledby="input-heading">
+                <div class="card-header">
+                    <h2 id="input-heading" class="card-title">
+                        <span class="icon"></span> Prediction Controls
+                    </h2>
+                    <span class="badge-mono">MODEL INPUTS</span>
+                </div>
+
+                <form id="prediction-form" onsubmit="event.preventDefault();">
+                    <!-- Input 1: Century Toggle -->
+                    <div class="form-group">
+                        <label class="input-label">Did Virat score a century?</label>
+                        <div class="toggle-group" role="radiogroup" aria-label="Did King score a century">
+                            <label class="toggle-option active" id="label-century-1">
+                                <input type="radio" name="century" value="1" checked onchange="updateCenturySelection(1)">
+                                <span class="toggle-text">YES</span>
+                            </label>
+                            <label class="toggle-option" id="label-century-0">
+                                <input type="radio" name="century" value="0" onchange="updateCenturySelection(0)">
+                                <span class="toggle-text">NO</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Input 2: Location Toggle -->
+                    <div class="form-group">
+                        <label class="input-label">Where was the match played?</label>
+                        <div class="toggle-group" role="radiogroup" aria-label="Match Location">
+                            <label class="toggle-option active" id="label-location-0">
+                                <input type="radio" name="location" value="0" checked onchange="updateLocationSelection(0)">
+                                <span class="toggle-text">INDIA </span>
+                            </label>
+                            <label class="toggle-option" id="label-location-1">
+                                <input type="radio" name="location" value="1" onchange="updateLocationSelection(1)">
+                                <span class="toggle-text">OUTSIDE INDIA </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Predict Action Button -->
+                    <button type="button" id="predict-btn" class="btn-predict" onclick="runPrediction()">
+                        <span>PREDICT WIN PROBABILITY</span>
+                        <span class="btn-arrow">→</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- Right Card: Live Prediction Output -->
+            <section class="card output-card" aria-labelledby="output-heading">
+                <div class="card-header">
+                    <h2 id="output-heading" class="card-title">
+                        <span class="icon"></span> Prediction Output
+                    </h2>
+                    <span class="badge-mono" id="model-preset-tag">FULL DATASET MODEL</span>
+                </div>
+
+                <div class="output-content">
+                    <div class="probability-display">
+                        <span class="probability-label">India Win Probability</span>
+                        <div class="probability-value" id="probability-val">93.3%</div>
+                    </div>
+
+                    <div class="prediction-badge-container">
+                        <div class="prediction-badge win" id="prediction-badge">
+                            PREDICTION: INDIA WINS
+                        </div>
+                    </div>
+
+                    <!-- Monochrome Progress Gauge -->
+                    <div class="gauge-container">
+                        <div class="gauge-bar-wrapper">
+                            <div class="gauge-fill" id="gauge-fill" style="width: 93.3%;"></div>
+                            <div class="gauge-threshold-line" title="Decision Threshold (50%)"></div>
+                        </div>
+                        <div class="gauge-labels">
+                            <span>0%</span>
+                            <span class="threshold-label">Threshold: 50.0%</span>
+                            <span>100%</span>
+                        </div>
+                    </div>
+
+                    <!-- Input Summary -->
+                    <div class="prediction-summary-grid">
+                        <div class="summary-item">
+                            <span class="summary-key">Century Input</span>
+                            <span class="summary-val" id="summary-century">YES (1)</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-key">Match Location</span>
+                            <span class="summary-val" id="summary-location">INDIA (0)</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-key">Logit Score (z)</span>
+                            <span class="summary-val mono" id="summary-z">2.6383</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-key">Final Prediction</span>
+                            <span class="summary-val" id="summary-class">INDIA WINS (1)</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Section: Mathematical Model Explanation & Step-by-Step Execution -->
+        <section class="card explanation-card">
+            <div class="card-header">
+                <h2 class="card-title"><span class="icon"></span> Logistic Regression Model Architecture</h2>
+                <div class="preset-switcher">
+                    <button type="button" class="preset-btn active" id="btn-preset-full" onclick="setModelPreset('full')">Full Dataset Model</button>
+                    <button type="button" class="preset-btn" id="btn-preset-split" onclick="setModelPreset('split')">Train-Test Split Model</button>
+                </div>
+            </div>
+
+            <div class="explanation-grid">
+                <!-- Mathematical Formula -->
+                <div class="math-box">
+                    <h3>Mathematical Formulation</h3>
+                    <p class="math-desc">Logistic Regression maps linear feature combinations through the sigmoid function to output a probability between 0 and 1.</p>
+                    
+                    <div class="formula-block mono">
+                        <div class="formula-line">z = (w₁ × Century) + (w₂ × Location) + bias</div>
+                        <div class="formula-line">probability = 1 / (1 + e<sup>-z</sup>)</div>
+                    </div>
+
+                    <!-- Parameter values -->
+                    <div class="parameters-table">
+                        <div class="param-row">
+                            <span class="param-name">w₁ (Century Weight)</span>
+                            <span class="param-value mono" id="param-w1">1.01410751</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-name">w₂ (Location Weight)</span>
+                            <span class="param-value mono" id="param-w2">0.78290631</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-name">Bias (b)</span>
+                            <span class="param-value mono" id="param-bias">1.62418386</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Step-by-Step Calculation -->
+                <div class="live-calc-box">
+                    <h3>Live Calculation Steps</h3>
+                    <p class="math-desc">Substitute active controls into learned notebook parameters:</p>
+
+                    <div class="step-list mono">
+                        <div class="step-item">
+                            <span class="step-num">STEP 1</span>
+                            <div class="step-detail" id="calc-step-1">
+                                z = (1.01410751 × 1) + (0.78290631 × 0) + 1.62418386
+                            </div>
+                        </div>
+                        <div class="step-item">
+                            <span class="step-num">STEP 2</span>
+                            <div class="step-detail" id="calc-step-2">
+                                z = 2.63829138
+                            </div>
+                        </div>
+                        <div class="step-item">
+                            <span class="step-num">STEP 3</span>
+                            <div class="step-detail" id="calc-step-3">
+                                P = 1 / (1 + e<sup>-2.63829138</sup>) = 0.933282 (93.33%)
+                            </div>
+                        </div>
+                        <div class="step-item">
+                            <span class="step-num">STEP 4</span>
+                            <div class="step-detail" id="calc-step-4">
+                                0.933282 ≥ 0.50 → Prediction = 1 (INDIA WINS)
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section: Actual Dataset Statistics -->
+        <section class="card statistics-card">
+            <div class="card-header">
+                <h2 class="card-title"><span class="icon"></span> Dataset Statistics (Virat Kohli 71 Centuries Dataset)</h2>
+                <span class="badge-mono">SOURCE: GOAT.CSV</span>
+            </div>
+
+            <!-- Top Metric Cards -->
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <span class="metric-title">Total Matches in Dataset</span>
+                    <span class="metric-val mono" id="stat-total-matches">71</span>
+                    <span class="metric-sub">Full century record</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-title">Centuries (Score ≥ 100)</span>
+                    <span class="metric-val mono" id="stat-centuries">71</span>
+                    <span class="metric-sub">100% of dataset</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-title">Non-Centuries (Score < 100)</span>
+                    <span class="metric-val mono" id="stat-non-centuries">0</span>
+                    <span class="metric-sub">Dataset contains centuries</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-title">India Wins</span>
+                    <span class="metric-val mono" id="stat-wins">49</span>
+                    <span class="metric-sub">69.01% Win Rate</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-title">Losses / Non-Wins</span>
+                    <span class="metric-val mono" id="stat-non-wins">22</span>
+                    <span class="metric-sub">30.99% Draw / Loss / Tie</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-title">India (Home) Win %</span>
+                    <span class="metric-val mono" id="stat-home-winrate">78.13%</span>
+                    <span class="metric-sub">25 Wins out of 32</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-title">Outside India (Away) Win %</span>
+                    <span class="metric-val mono" id="stat-away-winrate">61.54%</span>
+                    <span class="metric-sub">24 Wins out of 39</span>
+                </div>
+            </div>
+
+            <!-- 2x2 Matrix Grid -->
+            <div class="matrix-section">
+                <h3 class="matrix-heading">2 × 2 Venue & Result Combination Matrix</h3>
+                <div class="matrix-grid">
+                    <div class="matrix-cell">
+                        <div class="matrix-tag">CENTURY + INDIA (HOME)</div>
+                        <div class="matrix-stat mono">32 Matches</div>
+                        <div class="matrix-sub">25 Wins | 7 Non-wins</div>
+                        <div class="matrix-bar-wrapper">
+                            <div class="matrix-bar-fill" style="width: 78.13%;"></div>
+                        </div>
+                        <div class="matrix-pct mono">78.13% Win Rate</div>
+                    </div>
+
+                    <div class="matrix-cell">
+                        <div class="matrix-tag">CENTURY + OUTSIDE INDIA (AWAY)</div>
+                        <div class="matrix-stat mono">39 Matches</div>
+                        <div class="matrix-sub">24 Wins | 15 Non-wins</div>
+                        <div class="matrix-bar-wrapper">
+                            <div class="matrix-bar-fill" style="width: 61.54%;"></div>
+                        </div>
+                        <div class="matrix-pct mono">61.54% Win Rate</div>
+                    </div>
+
+                    <div class="matrix-cell disabled">
+                        <div class="matrix-tag">NO CENTURY + INDIA</div>
+                        <div class="matrix-stat mono">0 Matches</div>
+                        <div class="matrix-sub">Not Present in Dataset</div>
+                        <div class="matrix-bar-wrapper">
+                            <div class="matrix-bar-fill" style="width: 0%;"></div>
+                        </div>
+                        <div class="matrix-pct mono">N/A</div>
+                    </div>
+
+                    <div class="matrix-cell disabled">
+                        <div class="matrix-tag">NO CENTURY + OUTSIDE INDIA</div>
+                        <div class="matrix-stat mono">0 Matches</div>
+                        <div class="matrix-sub">Not Present in Dataset</div>
+                        <div class="matrix-bar-wrapper">
+                            <div class="matrix-bar-fill" style="width: 0%;"></div>
+                        </div>
+                        <div class="matrix-pct mono">N/A</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section: Monochrome Charts & Visualizations -->
+        <section class="card charts-card">
+            <div class="card-header">
+                <h2 class="card-title"><span class="icon"></span> Monochrome Visualizations</h2>
+                <span class="badge-mono">VANILLA SVG CHARTS</span>
+            </div>
+
+            <div class="charts-grid">
+                <!-- Chart 1: Win Rate With vs Without Century -->
+                <div class="chart-container">
+                    <h3 class="chart-title">1. Win % With Century vs Overall Dataset</h3>
+                    <div id="chart-winrate" class="svg-chart-wrapper"></div>
+                </div>
+
+                <!-- Chart 2: Home vs Away Win Rate -->
+                <div class="chart-container">
+                    <h3 class="chart-title">2. India Win % (Home vs Outside India)</h3>
+                    <div id="chart-venue" class="svg-chart-wrapper"></div>
+                </div>
+
+                <!-- Chart 3: Matrix Breakdown -->
+                <div class="chart-container full-width-chart">
+                    <h3 class="chart-title">3. 2×2 Venue & Result Distribution Breakdown</h3>
+                    <div id="chart-matrix" class="svg-chart-wrapper"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="main-footer">
+            <p class="footer-sub">Built from scratch 
+
+A small experiment exploring the relationship
+between King's centuries and India's match outcomes.
+
+© 2026 Parth · All rights reserved </p>
+        </footer>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
